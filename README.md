@@ -31,7 +31,7 @@ Open **http://127.0.0.1:3000**. The same command builds the React frontend and s
 | Warden | Click **Warden sign in** | All student actions, plus manual controls, demo scenarios, thresholds, calibration and alert acknowledgement. |
 | Local demo account | Username **warden** and password **HostelDemo25!** | Available on the default loopback binding. |
 
-Open **Control room**, choose **30×**, then **Morning peak usage** for the first demonstration. Return to **Overview** to watch the tank and chart. **System guide** opens four diagrams and the printable project guide.
+The dashboard opens on the ESP32 tank. Until a device sends telemetry, it shows an offline notice. For the demonstration, select **Simulation** in the data source menu, open **Control room**, choose **30×**, then **Morning peak usage** for the first demonstration. Return to **Overview** to watch the tank and chart. **System guide** opens four diagrams and the printable project guide.
 
 ## System architecture
 
@@ -84,7 +84,7 @@ The simulator and hardware inputs both produce a device ID, UTC measurement time
 
 **Clocks and history.** The simulator advances model time at 1×, 10×, 30× or 60×; the ESP32 uses real UTC time. The sensor-offline timer always uses wall time (8 seconds by default). The simulator pauses when the server is stopped. On first launch, the simulator replays a day of normal operation so the 24-hour chart already contains real model observations and pump transitions. The ESP32 history starts empty. Scenario changes break the plotted line and reset the starting level, except disconnection, which holds the last visible measurement. Choose Normal operation to reconnect. Speed and cumulative spill survive scenario changes.
 
-**Reading the chart.** A triangle marks reported pump start; a square marks reported stop. The chart keeps one measured sample per time bucket and uninterrupted segment, with actual transition events at their recorded levels. Hover the chart for sample values. The alert log shows the latest 100 incidents per source. Acknowledging an alert records a response; it resolves when the condition clears. New readings arrive about once per second in simulation; history refreshes every four seconds.
+**Reading the chart.** A triangle marks reported pump start; a square marks reported stop. The chart keeps one measured sample per time bucket and uninterrupted segment, with actual transition events at their recorded levels. Point at the chart for a sample value, or expand **View measured readings** for a keyboard-accessible table. The alert log shows the latest 100 incidents per source. Acknowledging an alert records a response; it resolves when the condition clears. New readings arrive about once per second in simulation; history refreshes every four seconds.
 
 ## Configuration and storage
 

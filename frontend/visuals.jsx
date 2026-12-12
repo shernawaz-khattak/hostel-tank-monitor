@@ -173,8 +173,8 @@ export function HistoryChart({ history, hours, setHours }) {
           viewBox={'0 0 ' + width + ' 165'}
           role="img"
           aria-label={'Water level over ' + hours + ' hours with ' + events.length + ' pump events'}
-          onMouseLeave={() => setHover(null)}
-          onMouseMove={(e) => {
+          onPointerLeave={(e) => { if (e.pointerType === 'mouse') setHover(null); }}
+          onPointerMove={(e) => {
             const svg = e.currentTarget,
               pt = svg.createSVGPoint();
             pt.x = e.clientX;
@@ -256,6 +256,17 @@ export function HistoryChart({ history, hours, setHours }) {
         </svg>
       ) : (
         <div className="emptyChart">Waiting for readings from this source.</div>
+      )}
+      {r.length > 0 && (
+        <details className="sampleList">
+          <summary>View measured readings ({r.length})</summary>
+          <div className="sampleRows" tabIndex={0} aria-label="Water level readings">
+            <table>
+              <thead><tr><th scope="col">Measurement time</th><th scope="col">Tank level</th></tr></thead>
+              <tbody>{r.map((v, i) => <tr key={v.at + '-' + i}><td>{stamp(v.at)}</td><td>{num(v.pct, 1)}%</td></tr>)}</tbody>
+            </table>
+          </div>
+        </details>
       )}
       <div className="legend">
         <span>

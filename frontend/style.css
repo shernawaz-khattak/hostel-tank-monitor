@@ -243,7 +243,7 @@ p {
 }
 h1 {
   font-size: clamp(34px, 3.3vw, 52px);
-  letter-spacing: -2.3px;
+  letter-spacing: -0.03em;
   line-height: 1.13;
   margin: 7px 0 5px;
   color: #193c32;
@@ -389,7 +389,7 @@ small {
 }
 .bigNumber {
   font-size: clamp(52px, 5.1vw, 90px);
-  letter-spacing: -5px;
+  letter-spacing: -0.04em;
   line-height: 0.98;
   color: #164f40;
   font-weight: 600;
@@ -982,7 +982,7 @@ td {
   }
   .rightStack {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: 9px;
   }
   .pageHead {
@@ -1027,7 +1027,7 @@ td {
     font-size: 14px;
   }
   .statusRow {
-    font-size: 11px;
+    font-size: 14px;
     gap: 4px;
     flex-wrap: wrap;
   }
@@ -1182,3 +1182,19 @@ td {
     display: none;
   }
 }
+
+.sourceStatus, .sampleList summary {
+  font-size: 14px;
+  font-weight: 600;
+  color: #34534b;
+}
+.sourceStatus { display: inline-flex; align-items: center; gap: 8px; }
+.badge.critical, .criticalAlert .alertBody { background: #fff0ef; color: #902822; }
+.badge.critical i { background: currentColor; }
+.criticalAlert { border-inline-start: 4px solid #ad332c; }
+.sampleList { margin: 12px 0; }
+.sampleList summary { cursor: pointer; }
+.sampleRows { max-height: 16rem; overflow: auto; margin-top: 8px; }
+.sampleRows table { min-width: 0; }
+.skipLink { position: fixed; left: 12px; top: -5rem; z-index: 20; background: white; padding: 12px; }
+.skipLink:focus { top: 8px; }

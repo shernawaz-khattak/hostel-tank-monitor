@@ -16,7 +16,6 @@ import {
   Droplet,
   FlaskConical,
   Gauge,
-  Layers3,
   LayoutDashboard,
   LockKeyhole,
   LogIn,
@@ -36,6 +35,7 @@ import '@fontsource/dm-sans/latin-600.css';
 import '@fontsource/dm-sans/latin-700.css';
 import '@fontsource/ibm-plex-mono/latin-500.css';
 import { Tank, HistoryChart, num, time, stamp } from './visuals.jsx';
+import { SettingsForm } from './SettingsForm.jsx';
 import './style.css';
 
 const SOURCES = { sim: 'Simulator', esp: 'ESP32' };
@@ -137,14 +137,13 @@ function Login({ close, success }) {
         <p>Access tank controls, settings and alert acknowledgement.</p>
         <label>
           Username
-          <input name="username" autoComplete="username" defaultValue="warden" required />
+          <input name="username" autoComplete="username" autoFocus required />
         </label>
         <label>
           Password
           <input
             name="password"
             type="password"
-            autoFocus
             autoComplete="current-password"
             required
           />
@@ -162,6 +161,7 @@ function Login({ close, success }) {
   );
 }
 function TankCard({ s }) {
+  const critical = !s.stale && s.pct !== null && (s.pct <= s.settings.critical || s.pct >= s.settings.high);
   const warn =
     s.stale || (s.pct !== null && (s.pct <= s.settings.start || s.pct >= s.settings.high));
   const Trend =
@@ -178,7 +178,7 @@ function TankCard({ s }) {
             <p>Main hostel tank</p>
           </div>
         </div>
-        <Badge tone={warn ? 'amber' : 'green'}>{s.stale ? 'Sensor offline' : s.status}</Badge>
+        <Badge tone={critical ? 'critical' : warn ? 'amber' : 'green'}>{s.stale ? 'Sensor offline' : s.status}</Badge>
       </div>
       <div className="tankStage">
         <div className="tankNumbers">
@@ -263,9 +263,10 @@ function SystemStatus({ s }) {
   );
 }
 function ActiveAlerts({ s, show }) {
-  const a = s.alerts[0];
+  const urgent = s.alerts.find((alert) => ['mismatch', 'critical', 'high'].includes(alert.code));
+  const a = urgent ?? s.alerts[0];
   return (
-    <article className={'card alertsCard ' + (a ? 'hasAlert' : '')}>
+    <article className={'card alertsCard ' + (urgent ? 'criticalAlert' : a ? 'hasAlert' : '')}>
       <div className="cardHead">
         <div className="headingIcon">
           <span className="iconBox">
@@ -347,10 +348,10 @@ function AlertsPage({ s, h, warden, act }) {
             <table>
               <thead>
                 <tr>
-                  <th>Alert</th>
-                  <th>Opened</th>
-                  <th>Acknowledged</th>
-                  <th>Resolved</th>
+                  <th scope="col">Alert</th>
+                  <th scope="col">Opened</th>
+                  <th scope="col">Acknowledged</th>
+                  <th scope="col">Resolved</th>
                 </tr>
               </thead>
               <tbody>
@@ -370,50 +371,6 @@ function AlertsPage({ s, h, warden, act }) {
         )}
       </article>
     </>
-  );
-}
-const fields = {
-  capacity: 'Tank capacity (L)',
-  critical: 'Critical low (%)',
-  start: 'Auto start (%)',
-  stop: 'Auto stop (%)',
-  high: 'High cutoff (%)',
-  staleSeconds: 'Offline delay (s)',
-  emptyCm: 'Empty distance (cm)',
-  fullCm: 'Full distance (cm)',
-};
-function SettingsForm({ initial, act }) {
-  const [v, setV] = useState(initial);
-  return (
-    <form
-      className="card"
-      onSubmit={(e) => {
-        e.preventDefault();
-        act('settings', Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Number(x)])));
-      }}
-    >
-      <div className="cardHead">
-        <div>
-          <h2>Tank settings</h2>
-          <p>Geometry, control thresholds and sensor calibration</p>
-        </div>
-      </div>
-      <div className="fieldGrid">
-        {Object.keys(fields).map((k) => (
-          <label key={k}>
-            {fields[k]}
-            <input
-              required
-              type="number"
-              step={k === 'staleSeconds' ? '1' : 'any'}
-              value={v[k]}
-              onChange={(e) => setV({ ...v, [k]: e.target.value })}
-            />
-          </label>
-        ))}
-      </div>
-      <button className="primary">Save settings</button>
-    </form>
   );
 }
 function Controls({ s, warden, act, login }) {
@@ -580,7 +537,7 @@ function Guide() {
 }
 function App() {
   const [page, setPage] = useState('overview'),
-    [source, setSource] = useState('sim'),
+    [source, setSource] = useState('esp'),
     [s, setState] = useState(null),
     [h, setHistory] = useState(null),
     [hours, setHours] = useState(24),
@@ -623,18 +580,25 @@ function App() {
   useEffect(() => {
     let live = true;
     const controller = new AbortController();
-    const read = () =>
+    let pending = false;
+    const read = () => {
+      if (document.hidden || pending) return;
+      pending = true;
       api(source + '/history?hours=' + hours, undefined, controller.signal)
         .then((v) => {
           if (live) setHistory(v);
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(() => { pending = false; });
+    };
+    document.addEventListener('visibilitychange', read);
     read();
     const timer = setInterval(read, 4000);
     return () => {
       live = false;
       controller.abort();
       clearInterval(timer);
+      document.removeEventListener('visibilitychange', read);
     };
   }, [source, hours, rev]);
   useEffect(() => {
@@ -647,6 +611,7 @@ function App() {
     window.scrollTo({ top: 0 });
   }
   async function act(a, data) {
+    if (a === 'scenario' && !window.confirm(SCENES[data.scenario] + '? ' + details[data.scenario])) return;
     try {
       const v = await api(source + '/control/' + a, data);
       setState(v);
@@ -676,10 +641,11 @@ function App() {
   const sourceState = s?.source === source ? s : null;
   return (
     <div className="shell">
+      <a className="skipLink" href="#dashboard">Skip to dashboard</a>
       <aside>
         <Brand />
         <div className="navLabel">Workspace</div>
-        <nav>
+        <nav aria-label="Dashboard pages">
           {pages.map(([id, label, Icon]) => (
             <button
               key={id}
@@ -701,12 +667,12 @@ function App() {
           </div>
         </div>
       </aside>
-      <main>
+      <main id="dashboard" tabIndex={-1}>
         <header>
-          <div className="crumb">
-            <Layers3 size={16} /> Workspace <span>/</span>{' '}
-            <b>{pages.find((p) => p[0] === page)[1]}</b>
-          </div>
+          <span className="sourceStatus">
+            {source === 'sim' ? <FlaskConical size={16} /> : <Cpu size={16} />}
+            {source === 'sim' ? 'Simulation' : 'ESP32 telemetry'}
+          </span>
           <button
             className="loginBtn"
             onClick={async () => {
@@ -756,8 +722,8 @@ function App() {
                     setSource(e.target.value);
                   }}
                 >
-                  <option value="sim">Simulator</option>
-                  <option value="esp">ESP32</option>
+                  <option value="sim">Simulation</option>
+                  <option value="esp">ESP32 tank</option>
                 </select>
                 <ChevronDown size={14} />
               </label>
@@ -775,7 +741,7 @@ function App() {
               {s.lastReading
                 ? 'Last known level at ' + stamp(s.lastReading)
                 : 'Waiting for the first device reading'}
-              .
+              . {source === 'esp' ? 'Check sensor power and Wi-Fi.' : 'Choose a connected scenario to resume readings.'}
             </div>
           )}
           {page === 'guide' ? (
@@ -786,11 +752,11 @@ function App() {
             </div>
           ) : page === 'overview' ? (
             <>
+              {s.alerts.length > 0 && <ActiveAlerts s={s} show={() => go('alerts')} />}
               <div className="overviewGrid">
                 <TankCard s={s} />
                 <div className="rightStack">
                   <SystemStatus s={s} />
-                  <ActiveAlerts s={s} show={() => go('alerts')} />
                 </div>
               </div>
               <HistoryChart
